@@ -2,42 +2,107 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Leaflet Map on GitHub Pages</title>
+  <title>Leaflet Basemap Switcher + Copy Link</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
   />
+
   <style>
     body { margin: 0; }
     #map { height: 100vh; width: 100vw; }
+
+    .leaflet-control.custom-btn {
+      background: white;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
-  <div id="map"></div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    // 1) Create map (Kenya-ish view)
-    const map = L.map('map').setView([ -1.286389, 36.817223 ], 12);
+<div id="map"></div>
 
-    // 2) Free basemap (OpenStreetMap)
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // 1️⃣ Create map
+  const map = L.map('map').setView([-1.286389, 36.817223], 12);
 
-    // 3) Load your GeoJSON (optional)
-    fetch('data.geojson')
-      .then(r => r.json())
-      .then(geo => {
-        const layer = L.geoJSON(geo).addTo(map);
-        map.fitBounds(layer.getBounds());
-      })
-      .catch(() => {
-        console.log("No data.geojson found yet — map still works.");
+  // 2️⃣ Define basemap styles
+  const basemaps = {
+    "OpenStreetMap": {
+      layer: L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        { attribution: '&copy; OpenStreetMap contributors' }
+      ),
+      url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+    },
+
+    "Light": {
+      layer: L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+        { attribution: '&copy; OpenStreetMap & Carto' }
+      ),
+      url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+    },
+
+    "Dark": {
+      layer: L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        { attribution: '&copy; OpenStreetMap & Carto' }
+      ),
+      url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    }
+  };
+
+  // 3️⃣ Track active basemap
+  let activeBasemap = basemaps["OpenStreetMap"];
+  activeBasemap.layer.addTo(map);
+
+  // 4️⃣ Layer switcher control
+  const baseLayers = {};
+  Object.keys(basemaps).forEach(name => {
+    baseLayers[name] = basemaps[name].layer;
+  });
+
+  L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);
+
+  map.on('baselayerchange', e => {
+    activeBasemap = basemaps[e.name];
+  });
+
+  // 5️⃣ Custom control: Copy raster link
+  const CopyLinkControl = L.Control.extend({
+    options: { position: 'topright' },
+
+    onAdd: function () {
+      const div = L.DomUtil.create('div', 'leaflet-control custom-btn');
+      div.innerHTML = '📋 Copy raster link';
+
+      L.DomEvent.on(div, 'click', () => {
+        navigator.clipboard.writeText(activeBasemap.url)
+          .then(() => alert('Raster link copied!'))
+          .catch(() => alert('Failed to copy'));
       });
-  </script>
+
+      return div;
+    }
+  });
+
+  map.addControl(new CopyLinkControl());
+
+  // 6️⃣ Optional: load GeoJSON
+  fetch('data.geojson')
+    .then(r => r.json())
+    .then(geo => {
+      const layer = L.geoJSON(geo).addTo(map);
+      map.fitBounds(layer.getBounds());
+    })
+    .catch(() => {});
+</script>
+
 </body>
 </html>
